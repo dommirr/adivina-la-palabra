@@ -8,6 +8,13 @@
 
 **Input**: User description: "Crear y unirse a una partida. Un jugador crea una partida y recibe un código y un enlace para compartir. Un segundo jugador abre el enlace o ingresa el código y se une. Sin login: cada jugador se identifica solo con un apodo. Una partida admite exactamente 2 jugadores; interfaz solo en español, minimalista y centrada. Fuera de alcance: escribir las palabras y jugar la partida."
 
+## Clarifications
+
+### Session 2026-12-12
+
+- Q: ¿Cuánto tiempo de inactividad debe pasar para que caduque una partida abandonada que sigue esperando al segundo jugador? → A: 30 minutos
+- Q: Si un jugador cierra la pestaña o pierde su identidad con la partida ya en preparación, ¿qué ocurre con su lugar? → A: El lugar se pierde: no puede volver a entrar y el rival ve un aviso de que la partida terminó
+
 ## User Scenarios & Testing _(mandatory)_
 
 ### User Story 1 - Crear una partida y esperar al rival (Priority: P1)
@@ -80,6 +87,8 @@ Un jugador que recarga la página sigue siendo el mismo jugador en su partida, s
 - El creador recarga la página mientras espera al rival: la partida sigue existiendo y recupera la pantalla de espera con su misma identidad.
 - Se pierde la conexión mientras se espera: la pantalla indica el problema y se recupera al volver la conexión.
 - La copia al portapapeles no está disponible: se muestra el enlace para copiarlo manualmente.
+- La partida caduca tras 30 minutos de inactividad mientras espera al rival: el enlace o código pasa a mostrar el mensaje de partida inexistente.
+- Un jugador cierra la pestaña durante la preparación: su lugar se pierde y el rival ve el aviso de partida terminada.
 - Abrir un enlace de una partida a la que ya pertenece el propio jugador lo devuelve a su partida sin ocupar otro lugar.
 
 ## Requirements _(mandatory)_
@@ -102,6 +111,8 @@ Un jugador que recarga la página sigue siendo el mismo jugador en su partida, s
 - **FR-014**: Toda pantalla MUST manejar los estados de carga, vacío, error y datos, y ser accesible con teclado y lector de pantalla.
 - **FR-015**: La interfaz MUST estar únicamente en español, con estilo minimalista y centrado e identidad visual propia.
 - **FR-016**: La fase de preparación MUST mostrarse como destino final de esta feature; escribir palabras y jugar quedan fuera de alcance.
+- **FR-018**: Si un jugador cierra su pestaña o pierde su identidad con la partida ya en preparación, su lugar MUST perderse: no puede volver a entrar y el rival MUST ver un aviso de que la partida terminó, con un botón para volver al inicio. Una recarga de página no cuenta como abandono (se aplica un breve periodo de gracia, a definir en el plan).
+- **FR-017**: Una partida que sigue esperando al segundo jugador MUST caducar tras 30 minutos sin actividad del creador; quien abra su enlace o código después MUST ver el mismo mensaje que para una partida inexistente.
 
 ### Key Entities _(include if feature involves data)_
 
@@ -128,5 +139,5 @@ Un jugador que recarga la página sigue siendo el mismo jugador en su partida, s
 - La identidad se conserva al recargar la página, pero vive solo mientras la pestaña esté abierta; cerrar la pestaña la pierde.
 - Las partidas no se guardan de forma permanente; pueden perderse al reiniciar el servicio.
 - El tema visual configurable (claro/oscuro) queda fuera de esta feature y se especificará aparte.
-- Una partida abandonada sin segundo jugador caduca tras un periodo razonable de inactividad.
+- Una partida abandonada sin segundo jugador caduca tras 30 minutos de inactividad (ver FR-017).
 - La fase de preparación es solo una pantalla destino; su contenido se define en otra feature.

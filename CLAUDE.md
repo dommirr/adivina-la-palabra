@@ -32,6 +32,8 @@ Identidad del jugador: id guardado en `sessionStorage`, para poder probar en loc
 
 Toda feature pasa por Spec Kit: `/speckit-specify` → `/speckit-clarify` (opcional) → `/speckit-plan` → `/speckit-tasks` → `/speckit-implement`. Los artefactos viven en `specs/`.
 
+**Una rama por spec:** cada feature se desarrolla en su propia rama con el mismo nombre que su carpeta en `specs/` (por ejemplo `001-crear-unirse-partida`), creada desde `master`. Antes de ejecutar `/speckit-specify` asegúrate de estar en `master` actualizado, y antes de `/speckit-plan` verifica que la rama actual corresponde a la feature. No mezcles dos specs en la misma rama.
+
 Los principios del proyecto están en `.specify/memory/constitution.md` y son la fuente de verdad. Léela antes de proponer arquitectura; si algo la contradice, avisa en lugar de implementarlo.
 
 Cuándo no seguir el flujo: preguntas, exploración de código y cambios solo de documentación se hacen directo.

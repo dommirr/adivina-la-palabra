@@ -18,7 +18,7 @@ Enfoque técnico: monorepo nuevo (el repositorio aún no tiene `apps/` ni `packa
 
 **Storage**: En memoria detrás de la interfaz `GameRepository` (sin persistencia permanente, constitución IX)
 
-**Testing**: Vitest (shared, web con React Testing Library) y Jest (api, estándar de Nest)
+**Testing**: Vitest en los tres paquetes (la web con React Testing Library). El CLI de Nest 12 genera el proyecto con Vitest y oxlint en lugar de Jest, y se respetó
 
 **Target Platform**: Navegadores modernos; servidor Node en un solo proceso
 

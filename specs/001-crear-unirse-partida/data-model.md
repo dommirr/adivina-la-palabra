@@ -10,6 +10,7 @@ Los tipos viven en `packages/shared/src/types.ts`. El almacenamiento es en memor
 | `status` | `"waiting" \| "preparing" \| "ended"` | Ver transiciones |
 | `players` | `Player[]` | 1 o 2 elementos; el primero es el creador |
 | `endReason` | `"player_left" \| null` | Solo con `status = "ended"` |
+| `leftRole` | `PlayerRole \| null` | Rol de quien abandonó; solo con `status = "ended"` |
 | `createdAt` | `number` (ms epoch) | |
 | `lastActivityAt` | `number` (ms epoch) | Base de la caducidad en espera (FR-017) |
 
@@ -32,6 +33,7 @@ Lo que reciben REST y `game:updated`. Nunca incluye `id` de los jugadores.
 | `code` | `string` |
 | `status` | `GameStatus` |
 | `endReason` | `"player_left" \| null` |
+| `endedBy` | `"me" \| "rival" \| null` (quién abandonó, según quien consulta) |
 | `players` | `{ nickname: string; role: PlayerRole }[]` |
 | `me` | `{ nickname: string; role: PlayerRole }` (el jugador que consulta) |
 
@@ -56,7 +58,7 @@ No se almacena: se deriva como `{origen web}/partida/{code}`.
 
 - `waiting → preparing`: al unirse el segundo jugador; la sala queda cerrada (FR-005).
 - `preparing → ended`: un jugador pierde la conexión y no regresa en `GAME_DISCONNECT_GRACE_MS` (FR-018).
-- `ended` es terminal; los dos clientes ven el aviso y vuelven al inicio.
+- `ended` es terminal: nadie puede volver a entrar (`joinGame` responde `GAME_NOT_FOUND`). Los dos clientes ven el aviso y vuelven al inicio; la partida se elimina 60 s después de terminar.
 - Invariante (SC-005): `players.length <= 2` siempre.
 
 ## Configuración (ConfigService)

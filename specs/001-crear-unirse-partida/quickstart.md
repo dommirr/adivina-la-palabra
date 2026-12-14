@@ -9,7 +9,7 @@
 
 ```bash
 npm run lint
-npx tsc --noEmit
+npm run typecheck   # equivale a tsc --noEmit en cada paquete
 npm run test
 ```
 
@@ -18,7 +18,8 @@ Todos deben pasar sin errores (constitución VIII).
 ## Escenarios manuales (dos pestañas del mismo navegador)
 
 ```bash
-npm run dev
+npm run dev:api   # terminal 1 (puerto 3001)
+npm run dev:web   # terminal 2 (puerto 3000; si está ocupado, ver README)
 ```
 
 1. **Crear (US1)**: en la pestaña A abre `http://localhost:3000`, escribe un apodo y pulsa "Crear partida". Esperado: pantalla de espera con el código de 6 caracteres y "Copiar enlace"; al copiar aparece una confirmación. Con apodo vacío o de 1 carácter, mensaje claro y no se crea nada.
@@ -27,7 +28,7 @@ npm run dev
 4. **Rechazos (US3)**: en una pestaña C abre el enlace de la partida completa → "partida completa"; abre `/partida/ZZZZZZ` → "no existe"; en B usa el mismo apodo del creador (otra mayúscula) → pide otro.
 5. **Recarga (US4)**: recarga A y B en espera y en preparación. Esperado: mantienen apodo y rol. Abrir el enlace de la propia partida en otra pestaña lo trata como jugador distinto.
 6. **Abandono (FR-018)**: cierra la pestaña B durante la preparación y espera más de 10 s. Esperado: A ve el aviso de partida terminada con botón para volver al inicio.
-7. **Caducidad (FR-017)**: con `GAME_WAITING_TTL_MS=5000` y `GAME_DISCONNECT_GRACE_MS=2000`, crea una partida, cierra la pestaña y espera unos segundos; el enlace ahora muestra "no existe".
+7. **Caducidad (FR-017)**: con `GAME_WAITING_TTL_MS=5000` y `GAME_DISCONNECT_GRACE_MS=2000` en `apps/api/.env` (el barrido corre cada 60 s; la partida deja de existir al consultarla), crea una partida, cierra la pestaña y espera unos segundos; el enlace ahora muestra "no existe".
 
 ## Pruebas automáticas relevantes
 

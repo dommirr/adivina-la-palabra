@@ -56,7 +56,7 @@
 
 ## R10. Pruebas y herramientas
 
-- **Decision**: Vitest en `shared` y `web` (con React Testing Library); Jest en `api` (estándar de Nest y `@nestjs/testing`). Pruebas e2e del flujo con `supertest` y `socket.io-client` contra una app Nest en memoria.
+- **Decision**: Vitest en `shared`, `web` (con React Testing Library) y `api`: el CLI oficial de Nest 12 genera Vitest (y oxlint como linter), así que no se sustituyó por Jest. Pruebas e2e del flujo con `supertest` y `socket.io-client` contra una app Nest en memoria.
 - **Rationale**: Cada paquete usa la herramienta con menos fricción; los tres comparten el comando raíz `npm run test`.
 - **Alternatives**: Jest en todo (más configuración con ESM/Next).
 

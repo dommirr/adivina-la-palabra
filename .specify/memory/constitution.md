@@ -1,10 +1,12 @@
 <!--
 Sync Impact Report
-- Version change: (plantilla sin completar) → 1.0.0
-- Principios modificados: ninguno renombrado (constitución inicial)
-- Secciones añadidas: Principios I–IX, Stack y Restricciones Técnicas,
-  Flujo de Desarrollo y Puertas de Calidad, Gobernanza
+- Version change: 1.0.0 → 1.0.1 (PATCH, aclaración de redacción)
+- Principios modificados: ninguno
+- Secciones modificadas: Stack y Restricciones Técnicas (regla del juego:
+  la primera palabra se muestra y se adivinan las 4 restantes)
+- Secciones añadidas: ninguna
 - Secciones eliminadas: ninguna
+- Plantillas y documentos actualizados: CLAUDE.md ✅
 - TODOs diferidos: ninguno
 -->
 # Adivina la Palabra Constitution
@@ -69,8 +71,9 @@ servicios. Funcionalidad fuera de este alcance requiere enmendar esta constituci
 - Backend: Node.js, NestJS.
 - Pruebas: Jest / Vitest / React Testing Library.
 - Juego: dos jugadores en remoto; cada uno escribe 5 palabras relacionadas y el otro
-  adivina la siguiente a partir de la palabra anterior y la inicial; pedir una letra
-  extra cuesta el turno; gana quien adivine primero las 5 palabras.
+  ve la primera completa y adivina las 4 siguientes en orden, a partir de la palabra
+  anterior y la inicial; pedir una letra extra cuesta el turno; gana quien adivine
+  primero las 4 palabras ocultas del rival.
 
 ## Flujo de Desarrollo y Puertas de Calidad
 
@@ -89,4 +92,4 @@ ampliar guía de forma material, PATCH para aclaraciones y correcciones de redac
 Toda revisión de código o PR MUST verificar el cumplimiento; la complejidad adicional
 MUST justificarse. `CLAUDE.md` es la guía de desarrollo en tiempo de ejecución.
 
-**Version**: 1.0.0 | **Ratified**: 2026-12-11 | **Last Amended**: 2026-12-11
+**Version**: 1.0.1 | **Ratified**: 2026-12-11 | **Last Amended**: 2026-12-14

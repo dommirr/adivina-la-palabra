@@ -42,3 +42,20 @@ Crea una partida en A y únete en B (flujo de la 001). Cadenas de ejemplo:
 - `apps/web`: formulario de cadena con errores por campo, campo de intento con prefijo fijo, botón de pista y su motivo, historial con etiquetas, pantalla final y revancha, selector de tema; cada uno con sus cuatro estados.
 
 Modelo y transiciones: [data-model.md](./data-model.md). Pantallas: [contracts/ui.md](./contracts/ui.md).
+
+## Resultados (2026-12-14)
+
+Recorridos con un script sobre Chrome sin interfaz (web en el puerto 3100, API en el 3001):
+
+- Escenarios 1 a 8, 10 a 12, 14 a 17: correctos.
+- Escenario 9 (sin última letra): cubierto por pruebas unitarias y de componente, no en navegador.
+- Escenario 13: comprobado el texto de la región `aria-live` y las etiquetas del historial; **falta la pasada manual con VoiceOver**.
+- SC-006 (personas de prueba completan una partida sin ayuda): pendiente.
+
+### Revisión QA (T053)
+
+El `qa-reviewer` no encontró fugas de la cadena del rival ni carreras en el servidor. Corregidos en `apps/web`: un GET antiguo podía pisar la vista del socket; un refresco fallido sustituía la partida por la pantalla de error; anuncio de una transición inexistente al recargar; pérdida del foco al quedar inactivos los controles; aviso de error que sobrevivía al cambio de turno; contraste del acento en tema claro; desborde de palabras largas; números de las reglas repetidos fuera de `shared`.
+
+Después: lint y tipos limpios; api 32 + 9 (e2e), web 65, shared 59; recorrido en navegador 27/27 sin errores de consola, y comprobación a 360 px con palabras de 20 letras.
+
+Pendiente: pruebas de API para abandono con revancha propuesta, acciones sobre una partida ya caducada y POST simultáneos.

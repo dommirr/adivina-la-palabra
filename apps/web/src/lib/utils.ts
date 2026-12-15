@@ -1,5 +1,5 @@
 import { isAxiosError } from "axios";
-import { GAME_ERROR_CODES, type GameErrorCode } from "@adivina/shared";
+import { GAME_ERROR_CODES, type ChainError, type GameErrorCode, type GameView } from "@adivina/shared";
 import type { AppErrorCode } from "./messages";
 
 export function buildInviteLink(origin: string, code: string): string {
@@ -19,4 +19,23 @@ export function getErrorCode(error: unknown): AppErrorCode {
     if (isGameErrorCode(code)) return code;
   }
   return "UNKNOWN";
+}
+
+export function toUpper(word: string): string {
+  return word.toLocaleUpperCase("es");
+}
+
+export function rivalName(game: GameView): string {
+  return game.players.find((player) => player.role !== game.me.role)?.nickname ?? "tu rival";
+}
+
+export function getChainErrors(error: unknown): ChainError[] {
+  if (!isAxiosError<{ details?: ChainError[] }>(error)) return [];
+  return error.response?.data?.details ?? [];
+}
+
+/** Una respuesta que llega tarde no debe pisar una vista más nueva. */
+export function newestView(current: GameView | undefined, next: GameView): GameView {
+  if (current && (current.status === "ended" || current.moveCount > next.moveCount)) return current;
+  return next;
 }

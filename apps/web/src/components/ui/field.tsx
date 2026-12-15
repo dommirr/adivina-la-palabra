@@ -5,7 +5,7 @@ interface FieldProps extends InputHTMLAttributes<HTMLInputElement> {
   error?: string | null;
 }
 
-export function Field({ label, error, id, ...props }: FieldProps) {
+export function Field({ label, error, id, className = "", ...props }: FieldProps) {
   const errorId = `${id}-error`;
   return (
     <div className="flex flex-col gap-1">
@@ -16,7 +16,7 @@ export function Field({ label, error, id, ...props }: FieldProps) {
         id={id}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? errorId : undefined}
-        className="rounded-xl border border-line bg-paper px-4 py-3 text-ink focus-visible:outline-2 focus-visible:outline-accent aria-invalid:border-danger"
+        className={`rounded-xl border border-line bg-paper px-4 py-3 text-ink focus-visible:outline-2 focus-visible:outline-accent aria-invalid:border-danger ${className}`}
         {...props}
       />
       {error ? (

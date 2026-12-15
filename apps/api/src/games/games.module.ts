@@ -7,6 +7,7 @@ import { GamesGateway } from './games.gateway.js';
 import { GamesService } from './games.service.js';
 import { InMemoryGameRepository } from './in-memory-game.repository.js';
 import { PresenceService } from './presence.service.js';
+import { TurnPicker } from './turn-picker.js';
 
 @Module({
   controllers: [GamesController],
@@ -16,6 +17,7 @@ import { PresenceService } from './presence.service.js';
     GamesExpiryService,
     GameEvents,
     PresenceService,
+    TurnPicker,
     { provide: GameRepository, useClass: InMemoryGameRepository },
   ],
 })

@@ -129,3 +129,126 @@ describe('Socket.IO', () => {
     expect(view.endReason).toBe('player_left');
   });
 });
+
+describe('partida completa', () => {
+  const CHAINS = {
+    a: ['mar', 'ola', 'surf', 'tabla', 'madera'],
+    b: ['sol', 'playa', 'arena', 'castillo', 'torre'],
+  };
+
+  async function twoPlayers() {
+    const a = await createGame('Ana');
+    const code = a.game.code;
+    const res = await api().post(`/api/games/${code}/join`).send({ nickname: 'Luis' }).expect(200);
+    const b = res.body as GameSessionResponse;
+    const socketA = connect(code, a.playerId);
+    const socketB = connect(code, b.playerId);
+    const seenByA: GameView[] = [];
+    socketA.on(GAME_UPDATED_EVENT, (view: GameView) => seenByA.push(view));
+    await Promise.all([nextUpdate(socketA, () => true), nextUpdate(socketB, () => true)]);
+    return { code, a: a.playerId, b: b.playerId, socketA, socketB, seenByA };
+  }
+
+  const url = (code: string, path: string) => `/api/games/${code}${path}`;
+
+  async function getView(code: string, playerId: string): Promise<GameView> {
+    const res = await api().get(url(code, '')).set('X-Player-Id', playerId).expect(200);
+    return res.body as GameView;
+  }
+
+  async function act(code: string, path: string, playerId: string, body: object = {}): Promise<GameView> {
+    const method = path === '/chain' ? 'put' : 'post';
+    const res = await api()[method](url(code, path)).set('X-Player-Id', playerId).send(body).expect(200);
+    return res.body as GameView;
+  }
+
+  const reveals = (payload: unknown, chain: string[], from: number) =>
+    chain.slice(from).some((word) => JSON.stringify(payload).toLowerCase().includes(`"${word}"`));
+
+  it('cadenas, turnos, pista, final, revancha y recargas sin filtrar la cadena del rival', async () => {
+    const { code, a, b, socketA, socketB, seenByA } = await twoPlayers();
+
+    const bad = await api().put(url(code, '/chain')).set('X-Player-Id', a).send({ words: ['mar', 'mar'] }).expect(400);
+    expect((bad.body as GameErrorBody).code).toBe('CHAIN_INVALID');
+    expect((bad.body as GameErrorBody).details).toContainEqual({ index: 1, reason: 'duplicate' });
+
+    const confirmedB = await act(code, '/chain', b, { words: CHAINS.b });
+    expect(confirmedB.preparation?.myChain).toEqual(CHAINS.b);
+    const waitingA = await getView(code, a);
+    expect(waitingA.preparation).toEqual({ myChain: null, rivalConfirmed: true });
+    expect(reveals(waitingA, CHAINS.b, 0)).toBe(false);
+
+    const started = nextUpdate(socketB, (view) => view.status === 'playing');
+    await act(code, '/chain', a, { words: CHAINS.a });
+    await started;
+
+    // Quien empieza es al azar: si es B, falla y cede el turno.
+    let view = await getView(code, a);
+    if (view.play?.turn === 'rival') {
+      await act(code, '/guess', b, { guess: 'oxx', moveCount: view.moveCount });
+      view = await getView(code, a);
+    }
+    expect(view.play?.board.revealed).toEqual(['sol']);
+    expect(reveals(view, CHAINS.b, 1)).toBe(false);
+
+    const stale = await api().post(url(code, '/guess')).set('X-Player-Id', a)
+      .send({ guess: 'playa', moveCount: view.moveCount - 1 }).expect(409);
+    expect((stale.body as GameErrorBody).code).toBe('STALE_MOVE');
+    const turn = await api().post(url(code, '/guess')).set('X-Player-Id', b)
+      .send({ guess: 'ola', moveCount: view.moveCount }).expect(409);
+    expect((turn.body as GameErrorBody).code).toBe('NOT_YOUR_TURN');
+    const shape = await api().post(url(code, '/guess')).set('X-Player-Id', a)
+      .send({ guess: 'xx', moveCount: view.moveCount }).expect(400);
+    expect((shape.body as GameErrorBody).code).toBe('GUESS_INVALID');
+
+    view = await act(code, '/guess', a, { guess: 'PLAYÁ', moveCount: view.moveCount });
+    expect(view.play).toMatchObject({ turn: 'me', mySolved: 1 });
+    expect(reveals(view, CHAINS.b, 2)).toBe(false);
+    view = await act(code, '/hint', a, { moveCount: view.moveCount });
+    expect(view.play?.board.current?.visible).toBe('ar');
+
+    const beforeReload = await getView(code, a);
+    socketA.close();
+    const reloaded = connect(code, a);
+    expect(await nextUpdate(reloaded, () => true)).toEqual(beforeReload);
+
+    const rival = await act(code, '/hint', b, { moveCount: view.moveCount });
+    // El historial es solo el propio: el acierto de A no aparece en el de B.
+    expect(rival.play?.history.some((entry) => entry.kind === 'hit')).toBe(false);
+    expect(reveals(seenByA, CHAINS.b, 2)).toBe(false);
+
+    view = await getView(code, a);
+    for (const guess of ['arena', 'castillo', 'torre']) {
+      view = await act(code, '/guess', a, { guess, moveCount: view.moveCount });
+    }
+    expect(view.status).toBe('finished');
+    expect(view.result).toMatchObject({ winner: 'me', rivalChain: CHAINS.b, myChain: CHAINS.a });
+    expect((await getView(code, b)).result).toMatchObject({ winner: 'rival', rivalChain: CHAINS.a });
+
+    await act(code, '/rematch', a);
+    const again = await act(code, '/rematch', b);
+    expect(again).toMatchObject({ status: 'preparing', result: null, play: null });
+    expect(again.preparation).toEqual({ myChain: null, rivalConfirmed: false });
+  });
+
+  it('rechazar la revancha avisa al rival', async () => {
+    const { code, a, b, socketB } = await twoPlayers();
+    await act(code, '/chain', a, { words: CHAINS.a });
+    await act(code, '/chain', b, { words: CHAINS.b });
+    let view = await getView(code, a);
+    if (view.play?.turn === 'rival') {
+      await act(code, '/hint', b, { moveCount: view.moveCount });
+      view = await getView(code, a);
+    }
+    for (const guess of CHAINS.b.slice(1)) {
+      view = await act(code, '/guess', a, { guess, moveCount: view.moveCount });
+    }
+    const early = await api().post(url(code, '/rematch/decline')).set('X-Player-Id', b).expect(409);
+    expect((early.body as GameErrorBody).code).toBe('REMATCH_UNAVAILABLE');
+    await act(code, '/rematch', b);
+    const declined = nextUpdate(socketB, (update) => update.status === 'ended');
+    await act(code, '/rematch/decline', a);
+    expect(await declined).toMatchObject({ endReason: 'rematch_declined', endedBy: 'rival' });
+  });
+});
+

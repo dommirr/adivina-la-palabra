@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { AxiosError, AxiosHeaders } from "axios";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { GameView } from "@adivina/shared";
@@ -17,6 +17,10 @@ const view: GameView = {
   endedBy: null,
   players: [{ nickname: "Ana", role: "creator" }],
   me: { nickname: "Ana", role: "creator" },
+  moveCount: 0,
+  preparation: null,
+  play: null,
+  result: null,
 };
 
 function wrapper({ children }: { children: React.ReactNode }) {
@@ -76,5 +80,25 @@ describe("useGame", () => {
     vi.mocked(getGame).mockRejectedValue(apiError(404, "GAME_NOT_FOUND"));
     const { result } = renderHook(() => useGame("ABCD23"), { wrapper });
     await waitFor(() => expect(result.current).toEqual({ kind: "error", code: "GAME_NOT_FOUND" }));
+  });
+
+  it("un refresco fallido no quita la partida de la pantalla", async () => {
+    writeSession({ code: "ABCD23", playerId: "p1" });
+    vi.mocked(getGame).mockResolvedValueOnce(view).mockRejectedValue(new AxiosError("sin red"));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { result } = renderHook(() => useGame("ABCD23"), {
+      wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
+    });
+    await waitFor(() => expect(result.current.kind).toBe("data"));
+    await act(() => client.invalidateQueries());
+    expect(getGame).toHaveBeenCalledTimes(2);
+    expect(result.current.kind).toBe("data");
+  });
+
+  it.each(["preparing", "playing", "finished", "ended"] as const)("tras recargar restaura la fase %s", async (status) => {
+    writeSession({ code: "ABCD23", playerId: "p1" });
+    vi.mocked(getGame).mockResolvedValue({ ...view, status });
+    const { result } = renderHook(() => useGame("ABCD23"), { wrapper });
+    await waitFor(() => expect(result.current).toEqual({ kind: "data", playerId: "p1", game: { ...view, status } }));
   });
 });

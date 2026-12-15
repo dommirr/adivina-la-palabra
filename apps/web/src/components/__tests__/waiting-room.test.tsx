@@ -12,6 +12,10 @@ const game: GameView = {
   endedBy: null,
   players: [{ nickname: "Ana", role: "creator" }],
   me: { nickname: "Ana", role: "creator" },
+  moveCount: 0,
+  preparation: null,
+  play: null,
+  result: null,
 };
 
 function mockClipboard(writeText: () => Promise<void>) {

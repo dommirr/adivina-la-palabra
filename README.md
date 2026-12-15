@@ -2,6 +2,13 @@
 
 Juego web de adivinar palabras para 2 jugadores en remoto. Solo español, sin login. Las reglas están en [CLAUDE.md](./CLAUDE.md) y las especificaciones en [specs/](./specs).
 
+## Cómo se juega
+
+1. Un jugador crea la partida y comparte el enlace o el código.
+2. Cada uno escribe en secreto 5 palabras relacionadas. El rival ve la primera y adivina las otras 4 en orden.
+3. Si aciertas, sigues; si fallas, pasa el turno. Pedir una letra también cuesta el turno.
+4. Gana quien adivine primero las 4 palabras ocultas. Después se puede pedir revancha.
+
 ## Arrancar en local
 
 ```bash
@@ -29,6 +36,7 @@ Copia los ejemplos a `.env` (no se versionan):
 | | `WEB_ORIGIN` | `http://localhost:3000` | Origen permitido por CORS |
 | | `GAME_WAITING_TTL_MS` | `1800000` | Caducidad de una partida que espera rival |
 | | `GAME_DISCONNECT_GRACE_MS` | `10000` | Gracia antes de terminar una partida por abandono |
+| | `GAME_IDLE_TTL_MS` | `1800000` | Caducidad sin acciones de una partida con dos jugadores |
 | `apps/web/.env.local` | `NEXT_PUBLIC_API_URL` | `http://localhost:3001` | URL de la API |
 
 ## Calidad

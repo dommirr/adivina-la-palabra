@@ -32,7 +32,11 @@ export function useGameSocket(code: string, playerId: string | null): Connection
       setState("reconnecting");
       retry = setTimeout(() => socket.connect(), RETRY_DELAY_MS);
     });
-    socket.on(GAME_UPDATED_EVENT, (view: GameView) => queryClient.setQueryData(["game", code], view));
+    // Un GET en vuelo puede traer una vista anterior a este evento: se cancela antes de escribir.
+    socket.on(GAME_UPDATED_EVENT, (view: GameView) => {
+      const queryKey = ["game", code];
+      void queryClient.cancelQueries({ queryKey }).then(() => queryClient.setQueryData(queryKey, view));
+    });
     return () => {
       clearTimeout(retry);
       socket.close();

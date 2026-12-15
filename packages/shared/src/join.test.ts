@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { decideJoin } from './join.js';
-import { isWaitingExpired } from './lifecycle.js';
+import { createPlayer, isWaitingExpired } from './lifecycle.js';
 import type { Player } from './types.js';
 
-const creator: Player = { id: 'p1', nickname: 'Ana', role: 'creator' };
-const guest: Player = { id: 'p2', nickname: 'Luis', role: 'guest' };
+const creator: Player = createPlayer('p1', 'Ana', 'creator');
+const guest: Player = createPlayer('p2', 'Luis', 'guest');
 
 describe('decideJoin', () => {
   it('permite unirse cuando hay lugar', () => {

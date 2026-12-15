@@ -4,8 +4,12 @@ import { GameEvents } from './game-events.js';
 import { GamesService } from './games.service.js';
 import { InMemoryGameRepository } from './in-memory-game.repository.js';
 import { PresenceService } from './presence.service.js';
+import { TurnPicker } from './turn-picker.js';
 
 const TTL = 1000;
+const IDLE = 5000;
+const CREATOR_CHAIN = ['mar', 'ola', 'surf', 'tabla', 'madera'];
+const GUEST_CHAIN = ['sol', 'playa', 'arena', 'castillo', 'torre'];
 const GRACE = 200;
 
 function setup() {
@@ -15,10 +19,13 @@ function setup() {
   const config = new ConfigService({
     GAME_WAITING_TTL_MS: String(TTL),
     GAME_DISCONNECT_GRACE_MS: String(GRACE),
+    GAME_IDLE_TTL_MS: String(IDLE),
   });
+  const picker = new TurnPicker();
+  const pick = vi.spyOn(picker, 'pick').mockReturnValue('creator');
   const updates: string[] = [];
   events.updated$.subscribe((code) => updates.push(code));
-  return { service: new GamesService(repository, presence, events, config), presence, updates };
+  return { service: new GamesService(repository, presence, events, picker, config), presence, updates, pick };
 }
 
 function errorCode(fn: () => unknown): unknown {
@@ -220,6 +227,156 @@ describe('GamesService', () => {
       vi.advanceTimersByTime(GRACE * 5);
       expect(presence.isConnected(game.code, playerId)).toBe(false);
       expect(service.getGameFor(game.code, playerId).status).toBe('waiting');
+    });
+  });
+
+  /** Partida con los dos jugadores conectados. */
+  function connected() {
+    const ctx = setup();
+    const creator = ctx.service.createGame('Ana');
+    const code = creator.game.code;
+    const guest = ctx.service.joinGame(code, 'Luis');
+    ctx.service.onPlayerConnected(code, creator.playerId);
+    ctx.service.onPlayerConnected(code, guest.playerId);
+    return { ...ctx, code, a: creator.playerId, b: guest.playerId };
+  }
+
+  function started() {
+    const ctx = connected();
+    ctx.service.confirmChain(ctx.code, ctx.a, CREATOR_CHAIN);
+    ctx.service.confirmChain(ctx.code, ctx.b, GUEST_CHAIN);
+    return ctx;
+  }
+
+  /** El creador adivina las 4 palabras del invitado. */
+  function finished() {
+    const ctx = started();
+    for (const word of GUEST_CHAIN.slice(1)) {
+      const { moveCount } = ctx.service.getGameFor(ctx.code, ctx.a);
+      ctx.service.guess(ctx.code, ctx.a, word, moveCount);
+    }
+    return ctx;
+  }
+
+  describe('cadenas', () => {
+    it('dos confirmaciones simultáneas inician la partida una sola vez', async () => {
+      const { service, code, a, b, pick } = connected();
+      await Promise.all([
+        Promise.resolve().then(() => service.confirmChain(code, a, CREATOR_CHAIN)),
+        Promise.resolve().then(() => service.confirmChain(code, b, GUEST_CHAIN)),
+      ]);
+      expect(pick).toHaveBeenCalledTimes(1);
+      expect(service.getGameFor(code, a).play?.turn).toBe('me');
+      expect(service.getGameFor(code, b).play?.turn).toBe('rival');
+    });
+
+    it('rechaza la segunda confirmación, cadenas inválidas y jugadores ajenos', () => {
+      const { service, code, a } = connected();
+      expect(errorCode(() => service.confirmChain(code, a, ['x']))).toBe('CHAIN_INVALID');
+      expect(errorCode(() => service.confirmChain(code, 'otro', CREATOR_CHAIN))).toBe('NOT_A_PLAYER');
+      expect(service.confirmChain(code, a, CREATOR_CHAIN).preparation?.myChain).toEqual(CREATOR_CHAIN);
+      expect(errorCode(() => service.confirmChain(code, a, CREATOR_CHAIN))).toBe('CHAIN_ALREADY_CONFIRMED');
+    });
+  });
+
+  describe('turnos', () => {
+    it('rechaza fuera de turno, jugada vieja e intento mal formado sin cambiar nada', () => {
+      const { service, code, a, b, updates } = started();
+      const { moveCount } = service.getGameFor(code, a);
+      updates.length = 0;
+      expect(errorCode(() => service.guess(code, b, 'ola', moveCount))).toBe('NOT_YOUR_TURN');
+      expect(errorCode(() => service.guess(code, a, 'playa', moveCount - 1))).toBe('STALE_MOVE');
+      expect(errorCode(() => service.guess(code, a, 'pla', moveCount))).toBe('GUESS_INVALID');
+      expect(updates).toEqual([]);
+    });
+
+    it('la pista cede el turno y solo la ve quien la pidió', () => {
+      const { service, code, a, b } = started();
+      const view = service.hint(code, a, service.getGameFor(code, a).moveCount);
+      expect(view.play?.turn).toBe('rival');
+      expect(view.play?.board.current?.visible).toBe('pl');
+      expect(service.getGameFor(code, b).play?.history).toEqual([]);
+    });
+
+    it('adivinar las cuatro termina la partida', () => {
+      const { service, code, a, b } = finished();
+      expect(service.getGameFor(code, a).result?.winner).toBe('me');
+      expect(service.getGameFor(code, b).result?.rivalChain).toEqual(CREATOR_CHAIN);
+    });
+  });
+
+  describe('revancha', () => {
+    it('al aceptarla vuelve a preparación y empieza quien perdió', () => {
+      const { service, code, a, b, pick } = finished();
+      expect(service.rematch(code, a).result?.rematch).toEqual({ me: true, rival: false });
+      expect(service.rematch(code, b).status).toBe('preparing');
+      pick.mockClear();
+      service.confirmChain(code, a, CREATOR_CHAIN);
+      expect(service.confirmChain(code, b, GUEST_CHAIN).play?.turn).toBe('me');
+      expect(pick).not.toHaveBeenCalled();
+    });
+
+    it('al rechazarla la partida termina y se elimina', () => {
+      const { service, code, a, b } = finished();
+      expect(errorCode(() => service.declineRematch(code, b))).toBe('REMATCH_UNAVAILABLE');
+      service.rematch(code, a);
+      expect(service.declineRematch(code, b).endReason).toBe('rematch_declined');
+      expect(service.getGameFor(code, a).endedBy).toBe('rival');
+      vi.advanceTimersByTime(61_000);
+      expect(errorCode(() => service.getGameFor(code, a))).toBe('GAME_NOT_FOUND');
+    });
+  });
+
+  describe('abandono con la partida empezada', () => {
+    it.each([
+      ['playing', started],
+      ['finished', finished],
+    ])('termina en %s sin ganador', (_status, arrange) => {
+      const { service, code, a, b } = arrange();
+      service.onPlayerDisconnected(code, b);
+      vi.advanceTimersByTime(GRACE + 1);
+      const view = service.getGameFor(code, a);
+      expect(view).toMatchObject({ status: 'ended', endReason: 'player_left', result: null, play: null });
+    });
+
+    it('una recarga dentro de la gracia conserva la partida', () => {
+      const { service, code, a, b } = started();
+      const before = service.getGameFor(code, b);
+      service.onPlayerDisconnected(code, b);
+      vi.advanceTimersByTime(GRACE - 1);
+      service.onPlayerConnected(code, b);
+      vi.advanceTimersByTime(GRACE * 3);
+      expect(service.getGameFor(code, b)).toEqual(before);
+      expect(service.getGameFor(code, a).status).toBe('playing');
+    });
+  });
+
+  describe('caducidad sin acciones', () => {
+    it('termina aunque los dos sigan conectados y consulten la partida', () => {
+      const { service, code, a } = started();
+      vi.advanceTimersByTime(IDLE - 1);
+      expect(service.getGameFor(code, a).status).toBe('playing');
+      vi.advanceTimersByTime(2);
+      expect(service.getGameFor(code, a)).toMatchObject({ status: 'ended', endReason: 'expired' });
+      expect(errorCode(() => service.joinGame(code, 'Pepe'))).toBe('GAME_NOT_FOUND');
+    });
+
+    it('el barrido la termina, avisa y la elimina después', () => {
+      const { service, code, a, updates } = started();
+      updates.length = 0;
+      vi.advanceTimersByTime(IDLE + 1);
+      expect(service.sweepExpired()).toBe(0);
+      expect(updates).toEqual([code]);
+      vi.advanceTimersByTime(61_000);
+      expect(errorCode(() => service.getGameFor(code, a))).toBe('GAME_NOT_FOUND');
+    });
+
+    it('una acción renueva el plazo', () => {
+      const { service, code, a } = started();
+      vi.advanceTimersByTime(IDLE - 1);
+      service.hint(code, a, service.getGameFor(code, a).moveCount);
+      vi.advanceTimersByTime(IDLE - 1);
+      expect(service.getGameFor(code, a).status).toBe('playing');
     });
   });
 });

@@ -1,6 +1,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook, act } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { GAME_UPDATED_EVENT, type GameView } from "@adivina/shared";
+import { gameView } from "@/test/views";
 import { useGameSocket } from "../use-game-socket";
 
 type Handler = (payload?: unknown) => void;
@@ -35,6 +37,24 @@ describe("useGameSocket", () => {
     act(() => handlers.get("connect_error")?.(new Error("GAME_NOT_FOUND")));
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["game", "ABCD23"] });
     expect(socket.close).toHaveBeenCalled();
+  });
+
+  it("un GET en vuelo no pisa la vista más nueva que llega por el socket", async () => {
+    const queryKey = ["game", "ABCD23"];
+    client.setQueryData(queryKey, gameView({ moveCount: 1 }));
+    let answer: (view: GameView) => void = () => {};
+    const staleGet = client
+      .fetchQuery({ queryKey, queryFn: () => new Promise<GameView>((resolve) => (answer = resolve)), staleTime: 0 })
+      .catch(() => undefined);
+    renderHook(() => useGameSocket("ABCD23", "p1"), { wrapper });
+
+    await act(async () => handlers.get(GAME_UPDATED_EVENT)?.(gameView({ moveCount: 2 })));
+    await act(async () => {
+      answer(gameView({ moveCount: 1 }));
+      await staleGet;
+    });
+
+    expect(client.getQueryData<GameView>(queryKey)?.moveCount).toBe(2);
   });
 
   it("no abre socket sin identidad", () => {

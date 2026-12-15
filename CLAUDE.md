@@ -5,12 +5,12 @@ Juego web de adivinar palabras para 2 jugadores en remoto, con una interfaz mini
 ## Cómo se juega
 
 - Un jugador crea la partida y comparte el código o enlace. Cuando se une el segundo jugador la sala se cierra y nadie más puede entrar.
-- Cada jugador escribe 5 palabras relacionadas entre sí. El rival debe adivinarlas en orden.
+- Cada jugador escribe 5 palabras relacionadas entre sí. El rival ve la primera y debe adivinar las 4 siguientes en orden.
 - La primera palabra se muestra completa; de la siguiente solo se ve la inicial. Se adivina según la relación con la palabra anterior y la inicial.
 - Si aciertas, sigues intentando. Si fallas, pasa el turno.
 - Puedes pedir la siguiente letra: solo la ves tú, pierdes el turno y no puedes adivinar en él.
 - La comparación ignora tildes y mayúsculas.
-- Gana quien adivine primero las 5 palabras del rival.
+- Gana quien adivine primero las 4 palabras ocultas del rival.
 
 ## Estructura (monorepo con npm workspaces)
 

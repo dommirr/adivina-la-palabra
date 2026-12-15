@@ -1,10 +1,8 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { GameView } from "@adivina/shared";
 import type { AppErrorCode } from "@/lib/messages";
 import { JoinGameCard } from "../join-game-card";
-import { PreparationScreen } from "../preparation-screen";
 
 const join = vi.fn();
 let hookState: { pending: boolean; errorCode: AppErrorCode | null } = { pending: false, errorCode: null };
@@ -51,24 +49,5 @@ describe("JoinGameCard", () => {
     hookState = { pending: false, errorCode };
     render(<JoinGameCard fixedCode="ABCD23" />);
     expect(screen.getByRole("alert")).toHaveTextContent(text);
-  });
-});
-
-describe("PreparationScreen", () => {
-  it("muestra a los dos jugadores", () => {
-    const game: GameView = {
-      code: "ABCD23",
-      status: "preparing",
-      endReason: null,
-      endedBy: null,
-      players: [
-        { nickname: "Ana", role: "creator" },
-        { nickname: "Luis", role: "guest" },
-      ],
-      me: { nickname: "Luis", role: "guest" },
-    };
-    render(<PreparationScreen game={game} />);
-    expect(screen.getAllByRole("listitem")).toHaveLength(2);
-    expect(screen.getByText("Invitado (tú)")).toBeInTheDocument();
   });
 });

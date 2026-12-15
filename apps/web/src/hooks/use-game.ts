@@ -40,7 +40,8 @@ export function useGame(rawCode: string): GameState {
 
   if (!hydrated) return { kind: "loading" };
   if (playerId === null || lostIdentity) return { kind: "anonymous" };
-  if (errorCode) return { kind: "error", code: errorCode };
+  // Con datos en pantalla, un refresco fallido no los sustituye salvo que la partida ya no exista.
+  if (errorCode && (!query.data || errorCode === "GAME_NOT_FOUND")) return { kind: "error", code: errorCode };
   if (!query.data) return { kind: "loading" };
   return { kind: "data", game: query.data, playerId };
 }
